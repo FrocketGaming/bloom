@@ -9,25 +9,37 @@ use tauri::{AppHandle, Emitter, Manager, Wry};
 
 pub struct PauseItem(pub CheckMenuItem<Wry>);
 
-/// The "Search snippets" item, whose text carries the current hotkey.
-pub struct SearchItem(pub MenuItem<Wry>);
+/// The "Search snippets" and "Open Bloom" items, whose text carries their hotkeys.
+pub struct HotkeyItems {
+    search: MenuItem<Wry>,
+    open: MenuItem<Wry>,
+}
+
+/// A menu item's text, with its hotkey on the right if it has one.
+fn with_hotkey(label: &str, hotkey: &str) -> String {
+    if hotkey.trim().is_empty() {
+        label.into()
+    } else {
+        format!("{label}\t{hotkey}")
+    }
+}
 
 pub fn build(app: &AppHandle) -> tauri::Result<()> {
-    let hotkey = app
-        .state::<Arc<AppState>>()
-        .config
-        .read()
-        .unwrap()
-        .hotkey
-        .clone();
+    let config = app.state::<Arc<AppState>>().config.read().unwrap().clone();
     let search = MenuItem::with_id(
         app,
         "search",
-        format!("Search snippets\t{hotkey}"),
+        with_hotkey("Search snippets", &config.hotkey),
         true,
         None::<&str>,
     )?;
-    let open = MenuItem::with_id(app, "open", "Open Bloom", true, None::<&str>)?;
+    let open = MenuItem::with_id(
+        app,
+        "open",
+        with_hotkey("Open Bloom", &config.open_hotkey),
+        true,
+        None::<&str>,
+    )?;
     let pause =
         CheckMenuItem::with_id(app, "pause", "Pause expansions", true, false, None::<&str>)?;
     let folder = MenuItem::with_id(app, "folder", "Open snippets folder", true, None::<&str>)?;
@@ -42,7 +54,7 @@ pub fn build(app: &AppHandle) -> tauri::Result<()> {
         ],
     )?;
     app.manage(PauseItem(pause));
-    app.manage(SearchItem(search));
+    app.manage(HotkeyItems { search, open });
 
     TrayIconBuilder::with_id(crate::icon::TRAY_ID)
         .icon(app.default_window_icon().cloned().expect("app icon"))
@@ -86,10 +98,13 @@ pub fn build(app: &AppHandle) -> tauri::Result<()> {
     Ok(())
 }
 
-/// Keeps the tray menu's hotkey hint in step with the settings window.
-pub fn set_hotkey(app: &AppHandle, hotkey: &str) {
-    if let Some(item) = app.try_state::<SearchItem>() {
-        let _ = item.0.set_text(format!("Search snippets\t{hotkey}"));
+/// Keeps the tray menu's hotkey hints in step with the settings window.
+pub fn set_hotkeys(app: &AppHandle, search: &str, open: &str) {
+    if let Some(items) = app.try_state::<HotkeyItems>() {
+        let _ = items
+            .search
+            .set_text(with_hotkey("Search snippets", search));
+        let _ = items.open.set_text(with_hotkey("Open Bloom", open));
     }
 }
 

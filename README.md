@@ -15,7 +15,7 @@ Download `Bloom_x.y.z_x64-setup.exe` from the [latest release](https://github.co
 
 The installer isn't code-signed yet, so Windows may show "Windows protected your PC". Click **More info**, then **Run anyway**. Each release lists the installer's SHA-256 hash if you want to verify the download.
 
-Bloom runs in the system tray. Click the flower icon to open the snippet editor, or right-click it for more options. Uninstalling from Windows Settings removes the app but keeps your snippets in `%APPDATA%\Bloom`.
+Bloom runs in the system tray. Click the flower icon, or press **Ctrl+Alt+Shift+B** from anywhere, to open the snippet editor. Right-click the icon for more options. Uninstalling from Windows Settings removes the app but keeps your snippets in `%APPDATA%\Bloom`.
 
 ### Starting with Windows
 
@@ -167,7 +167,7 @@ Open **Settings** in the Bloom window and use **Export…** under **Move to anot
 - **Nothing is lost.** Before importing, Bloom saves the current setup as a `.bloom` file in `%APPDATA%\Bloom\backups`. Import that file to go back.
 - **Start with Windows** stays as each computer has it.
 - **Comments and formatting** in your files come across unchanged. The export is a plain TOML file you can open in any editor.
-- **If the search hotkey** is taken by another app on the new computer, Bloom keeps the one it had and says so.
+- **If a hotkey** is taken by another app on the new computer, Bloom keeps the hotkeys it had and says so.
 
 ## Using two computers (Mouse Without Borders)
 

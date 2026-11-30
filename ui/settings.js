@@ -680,6 +680,8 @@ function renderGeneral() {
   renderStartup();
   renderAppearance();
   $('hotkey').textContent = prettyHotkey(c.hotkey);
+  $('open-hotkey').textContent = c.open_hotkey ? prettyHotkey(c.open_hotkey) : 'None';
+  $('open-hotkey-off').hidden = !c.open_hotkey;
   $('inject').querySelectorAll('button').forEach((b) => b.setAttribute('aria-checked', String(b.dataset.v === c.inject)));
   $('inject-hint').textContent = INJECT_HINTS[c.inject];
   $('threshold-row').hidden = c.inject !== 'auto';
@@ -888,40 +890,47 @@ $('export').addEventListener('click', exportAll);
 $('import').addEventListener('click', importAll);
 $('nav-settings').addEventListener('click', async () => { if (await confirmDiscard()) { dirty = false; varsDirty = false; reportUnsaved(); showView('general'); } });
 
-// Hotkey recorder
-let recording = false;
-$('hotkey').addEventListener('click', () => {
-  recording = true;
-  $('hotkey').classList.add('rec');
-  $('hotkey').textContent = 'Press a combination…';
-  $('hotkey-hint').textContent = 'Use at least one of Ctrl, Alt or Shift. Esc cancels.';
-});
-$('hotkey').addEventListener('blur', stopRecording);
-function stopRecording() {
-  if (!recording) return;
-  recording = false;
-  $('hotkey').classList.remove('rec');
-  $('hotkey-hint').textContent = 'Click to change.';
-  renderGeneral();
-}
-$('hotkey').addEventListener('keydown', (e) => {
-  if (!recording) return;
-  e.preventDefault();
-  if (e.key === 'Escape') { stopRecording(); return; }
-  if (['Control', 'Shift', 'Alt', 'Meta'].includes(e.key)) return;
-  const mods = [];
-  if (e.ctrlKey) mods.push('Ctrl');
-  if (e.altKey) mods.push('Alt');
-  if (e.shiftKey) mods.push('Shift');
-  if (e.metaKey) mods.push('Super');
-  if (!mods.length || (mods.length === 1 && mods[0] === 'Shift')) {
-    $('hotkey-hint').textContent = 'Add Ctrl or Alt so the hotkey doesn’t get in the way of normal typing.';
-    return;
+// Hotkey recorders: each button records a combination into one setting.
+function hotkeyRecorder(id, setting) {
+  const button = $(id);
+  const hint = $(`${id}-hint`);
+  let recording = false;
+  function stop() {
+    if (!recording) return;
+    recording = false;
+    button.classList.remove('rec');
+    hint.textContent = 'Click to change.';
+    renderGeneral();
   }
-  const key = e.code.replace(/^Key/, '').replace(/^Digit/, '');
-  stopRecording();
-  saveConfig({ hotkey: [...mods, key].join('+') });
-});
+  button.addEventListener('click', () => {
+    recording = true;
+    button.classList.add('rec');
+    button.textContent = 'Press a combination…';
+    hint.textContent = 'Use at least one of Ctrl, Alt or Shift. Esc cancels.';
+  });
+  button.addEventListener('blur', stop);
+  button.addEventListener('keydown', (e) => {
+    if (!recording) return;
+    e.preventDefault();
+    if (e.key === 'Escape') { stop(); return; }
+    if (['Control', 'Shift', 'Alt', 'Meta'].includes(e.key)) return;
+    const mods = [];
+    if (e.ctrlKey) mods.push('Ctrl');
+    if (e.altKey) mods.push('Alt');
+    if (e.shiftKey) mods.push('Shift');
+    if (e.metaKey) mods.push('Super');
+    if (!mods.length || (mods.length === 1 && mods[0] === 'Shift')) {
+      hint.textContent = 'Add Ctrl or Alt so the hotkey doesn’t get in the way of normal typing.';
+      return;
+    }
+    const key = e.code.replace(/^Key/, '').replace(/^Digit/, '');
+    stop();
+    saveConfig({ [setting]: [...mods, key].join('+') });
+  });
+}
+hotkeyRecorder('hotkey', 'hotkey');
+hotkeyRecorder('open-hotkey', 'open_hotkey');
+$('open-hotkey-off').addEventListener('click', () => saveConfig({ open_hotkey: '' }));
 
 // ---------- Pause, shortcuts, events ----------
 
