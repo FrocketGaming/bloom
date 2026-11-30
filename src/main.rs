@@ -92,10 +92,10 @@ fn main() {
             startup::sync_at_startup(&state.config.read().unwrap());
             commands::set_window_theme(&handle, state.config.read().unwrap().theme);
 
-            let hotkey = state.config.read().unwrap().hotkey.clone();
-            if let Err(e) = hotkey::register(&handle, &hotkey, None) {
+            let config = state.config.read().unwrap().clone();
+            if let Err(e) = hotkey::register(&handle, &config.hotkey, &config.open_hotkey, None) {
                 let mut err = state.config_error.write().unwrap();
-                *err = Some(format!("Search hotkey not active: {e}"));
+                *err = Some(format!("Hotkey not active: {e}"));
             }
 
             let watch_handle = handle.clone();

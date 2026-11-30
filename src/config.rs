@@ -41,6 +41,8 @@ impl ThemeMode {
 pub struct Config {
     /// Hotkey that opens the search palette, e.g. "Ctrl+Shift+Space".
     pub hotkey: String,
+    /// Hotkey that opens the Bloom window. Empty means none.
+    pub open_hotkey: String,
     pub inject: InjectMode,
     /// In `auto` mode, expansions longer than this are pasted.
     pub clipboard_threshold: usize,
@@ -69,6 +71,7 @@ impl Default for Config {
     fn default() -> Self {
         Self {
             hotkey: "Ctrl+Shift+Space".into(),
+            open_hotkey: "Ctrl+Alt+Shift+B".into(),
             inject: InjectMode::Auto,
             clipboard_threshold: 80,
             suggestions: true,
@@ -86,6 +89,10 @@ const DEFAULT_CONFIG: &str = r##"# Bloom settings. You can also change these fro
 
 # Hotkey that opens snippet search.
 hotkey = "Ctrl+Shift+Space"
+
+# Hotkey that opens the Bloom window, to add or edit snippets. Set it to ""
+# to have none.
+open_hotkey = "Ctrl+Alt+Shift+B"
 
 # How Bloom inserts text:
 #   "auto"      types short text as keystrokes and pastes long or multi-line text
@@ -272,6 +279,7 @@ pub fn save(paths: &Paths, config: &Config) -> Result<()> {
         anyhow!("bloom.toml has a syntax error, so Bloom won't overwrite it. Fix the file, then save again: {e}")
     })?;
     doc["hotkey"] = toml_edit::value(config.hotkey.clone());
+    doc["open_hotkey"] = toml_edit::value(config.open_hotkey.clone());
     doc["inject"] = toml_edit::value(match config.inject {
         InjectMode::Auto => "auto",
         InjectMode::Keys => "keys",
@@ -346,6 +354,32 @@ mod tests {
         assert!(error.is_none());
         assert!(config.suggestions);
         fs::remove_dir_all(&paths.root).ok();
+    }
+
+    #[test]
+    fn older_files_get_the_open_hotkey_and_it_can_be_turned_off() {
+        let paths = temp_paths("open-hotkey");
+        // A bloom.toml written before the setting existed has no such key.
+        fs::write(&paths.config_file, "hotkey = \"Ctrl+Shift+Space\"\n").unwrap();
+        let (config, error) = load(&paths);
+        assert!(error.is_none());
+        assert_eq!(config.open_hotkey, Config::default().open_hotkey);
+        let off = Config {
+            open_hotkey: String::new(),
+            ..config
+        };
+        save(&paths, &off).unwrap();
+        assert_eq!(load(&paths).0.open_hotkey, "");
+        fs::remove_dir_all(&paths.root).ok();
+    }
+
+    #[test]
+    fn the_default_open_hotkey_parses() {
+        let shortcut: Result<tauri_plugin_global_shortcut::Shortcut, _> =
+            Config::default().open_hotkey.parse();
+        assert!(shortcut.is_ok());
+        let starter: Config = toml::from_str(DEFAULT_CONFIG).unwrap();
+        assert_eq!(starter.open_hotkey, Config::default().open_hotkey);
     }
 
     #[test]

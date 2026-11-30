@@ -260,16 +260,21 @@ pub fn get_settings(state: S) -> SettingsView {
 pub fn save_settings(app: AppHandle, state: S, config: Config) -> Result<(), String> {
     theme::validate(&config.accent, &config.accent_color)?;
     let old = state.config.read().unwrap().clone();
-    let new_hotkey = config.hotkey != old.hotkey;
+    let new_hotkey = config.hotkey != old.hotkey || config.open_hotkey != old.open_hotkey;
     if new_hotkey {
-        hotkey::register(&app, &config.hotkey, Some(&old.hotkey))?;
+        hotkey::register(
+            &app,
+            &config.hotkey,
+            &config.open_hotkey,
+            Some((&old.hotkey, &old.open_hotkey)),
+        )?;
     }
     // Windows' startup entry follows the choice. If Windows refuses, nothing
     // else is saved, so the window and the entry never disagree.
     let new_startup = config.start_with_windows != old.start_with_windows;
     if new_startup && let Err(e) = startup::apply(&config) {
         if new_hotkey {
-            let _ = hotkey::register(&app, &old.hotkey, None);
+            let _ = hotkey::register(&app, &old.hotkey, &old.open_hotkey, None);
         }
         return Err(e);
     }
@@ -278,7 +283,7 @@ pub fn save_settings(app: AppHandle, state: S, config: Config) -> Result<(), Str
     // new settings were saved.
     if let Err(e) = config::save(&state.paths, &config) {
         if new_hotkey {
-            let _ = hotkey::register(&app, &old.hotkey, None);
+            let _ = hotkey::register(&app, &old.hotkey, &old.open_hotkey, None);
         }
         if new_startup {
             let _ = startup::apply(&old);
@@ -290,11 +295,11 @@ pub fn save_settings(app: AppHandle, state: S, config: Config) -> Result<(), Str
 }
 
 /// Makes the running app follow settings that were just written to disk. The
-/// hotkey and the startup entry must already be dealt with.
+/// hotkeys and the startup entry must already be dealt with.
 fn adopt(app: &AppHandle, state: &AppState, old: &Config, config: Config) {
     *state.config.write().unwrap() = config.clone();
     *state.config_error.write().unwrap() = None;
-    tray::set_hotkey(app, &config.hotkey);
+    tray::set_hotkeys(app, &config.hotkey, &config.open_hotkey);
     let look_changed = config.theme != old.theme
         || config.accent != old.accent
         || config.accent_color != old.accent_color;
@@ -391,11 +396,17 @@ pub async fn import_settings(app: AppHandle, state: S<'_>) -> Result<Option<Impo
     // setup being brought over.
     config.start_with_windows = old.start_with_windows;
     let mut warning = None;
-    if config.hotkey != old.hotkey
-        && let Err(e) = hotkey::register(&app, &config.hotkey, Some(&old.hotkey))
+    if (config.hotkey != old.hotkey || config.open_hotkey != old.open_hotkey)
+        && let Err(e) = hotkey::register(
+            &app,
+            &config.hotkey,
+            &config.open_hotkey,
+            Some((&old.hotkey, &old.open_hotkey)),
+        )
     {
-        warning = Some(format!("{e} Your search hotkey stays {}.", old.hotkey));
+        warning = Some(format!("{e} Your hotkeys stay as they were."));
         config.hotkey = old.hotkey.clone();
+        config.open_hotkey = old.open_hotkey.clone();
     }
     // Writes back what was adjusted above, keeping the imported file's comments.
     if let Err(e) = config::save(&state.paths, &config) {
